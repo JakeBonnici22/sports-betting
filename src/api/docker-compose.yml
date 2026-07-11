@@ -1,0 +1,139 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-betting}
+      POSTGRES_USER: ${POSTGRES_USER:-betuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U betuser -d betting"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile.trainer
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-betuser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-betting}
+      - ODDS_API_KEY=${ODDS_API_KEY}
+      - FOOTBALL_DATA_API_KEY=${FOOTBALL_DATA_API_KEY}
+      - PANDASCORE_API_KEY=${PANDASCORE_API_KEY:-}
+      - MLFLOW_TRACKING_URI=file:///app/data/mlflow
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-betuser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-betting}
+      - ODDS_API_KEY=${ODDS_API_KEY}
+      - FOOTBALL_DATA_API_KEY=${FOOTBALL_DATA_API_KEY}
+      - PANDASCORE_API_KEY=${PANDASCORE_API_KEY:-}
+      - MLFLOW_TRACKING_URI=file:///app/data/mlflow
+      - PYTHONUNBUFFERED=1
+      - BETFAIR_USERNAME=${BETFAIR_USERNAME:-}
+      - BETFAIR_PASSWORD=${BETFAIR_PASSWORD:-}
+      - BETFAIR_APP_KEY=${BETFAIR_APP_KEY:-}
+      - BETFAIR_CERT_PATH=/app/certs/betfair.crt
+      - BETFAIR_KEY_PATH=/app/certs/betfair.key
+      - LIVE_TRADING_ENABLED=${LIVE_TRADING_ENABLED:-false}
+      - LIVE_BANKROLL_GBP=${LIVE_BANKROLL_GBP:-200}
+      - LIVE_MAX_STAKE_GBP=${LIVE_MAX_STAKE_GBP:-5}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      # Exchange trading
+      - TRADE_ENABLED=${TRADE_ENABLED:-false}
+      - TRADE_BANKROLL_GBP=${TRADE_BANKROLL_GBP:-200}
+      - TRADE_STAKE_GBP=${TRADE_STAKE_GBP:-5}
+      - TRADE_TARGET_PCT=${TRADE_TARGET_PCT:-0.12}
+      - TRADE_STOP_LOSS_PCT=${TRADE_STOP_LOSS_PCT:-0.06}
+      - TRADE_MAX_OPEN=${TRADE_MAX_OPEN:-5}
+      - WOM_BACK_THRESHOLD=${WOM_BACK_THRESHOLD:-2.5}
+      - WOM_LAY_THRESHOLD=${WOM_LAY_THRESHOLD:-0.40}
+      - MIN_MARKET_MATCHED=${MIN_MARKET_MATCHED:-5000}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./certs:/app/certs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-betuser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-betting}
+      - ODDS_API_KEY=${ODDS_API_KEY}
+      - PANDASCORE_API_KEY=${PANDASCORE_API_KEY:-}
+      - MLFLOW_TRACKING_URI=file:///app/data/mlflow
+      - PYTHONUNBUFFERED=1
+      - BETFAIR_USERNAME=${BETFAIR_USERNAME:-}
+      - BETFAIR_PASSWORD=${BETFAIR_PASSWORD:-}
+      - BETFAIR_APP_KEY=${BETFAIR_APP_KEY:-}
+      - BETFAIR_CERT_PATH=/app/certs/betfair.crt
+      - BETFAIR_KEY_PATH=/app/certs/betfair.key
+      - LIVE_TRADING_ENABLED=${LIVE_TRADING_ENABLED:-false}
+      - LIVE_BANKROLL_GBP=${LIVE_BANKROLL_GBP:-200}
+      - LIVE_MAX_STAKE_GBP=${LIVE_MAX_STAKE_GBP:-5}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./data:/app/data
+      - ./certs:/app/certs:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.trainer
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5001
+      --backend-store-uri file:///app/data/mlflow
+      --default-artifact-root /app/data/mlflow/artifacts
+      --serve-artifacts
+      --allowed-hosts "*"
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    environment:
+      - API_URL=http://api:8000
+    ports:
+      - "3001:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

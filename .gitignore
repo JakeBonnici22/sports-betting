@@ -1,0 +1,20 @@
+.env
+data/models/*.pkl
+data/raw/
+data/processed/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dashboard/dist/
+*.egg-info/
+.DS_Store
+
+# never publish
+certs/
+.claude/
+data/
+\{src*/
+*.tfstate
+*.bak

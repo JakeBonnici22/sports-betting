@@ -1,0 +1,31 @@
+# Core ML
+xgboost==2.0.3
+scikit-learn==1.4.2
+numpy==1.26.4
+pandas==2.2.2
+
+# Data fetching
+aiohttp==3.9.5
+requests==2.31.0
+
+# API
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+pydantic==2.7.1
+
+# Database
+psycopg2-binary==2.9.9
+
+# Scheduling
+APScheduler==3.10.4
+
+# Utils
+python-dotenv==1.0.1
+slowapi==0.1.9
+
+# Experiment tracking
+mlflow>=2.11.0
+
+# Betfair Exchange API
+betfairlightweight==2.23.2
+lightgbm>=4.3.0
