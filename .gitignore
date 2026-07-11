@@ -14,7 +14,6 @@ dashboard/dist/
 # never publish
 certs/
 .claude/
-data/
-\{src*/
+/data/            # top-level model/mlflow store only (NOT src/data source)
 *.tfstate
 *.bak
