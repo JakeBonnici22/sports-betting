@@ -2263,8 +2263,34 @@ def fetch_betfair_odds(hours_ahead: int = 168) -> int:
                 log.info(f"Betfair: no upcoming {sport} markets")
                 continue
 
-            market_ids  = [m["market_id"] for m in markets]
-            odds_by_mkt = client.fetch_market_odds(market_ids)
+            # Time-aware liquidity floor: markets >24h out have little matched
+            # volume yet (money arrives near start), but their EARLY lines are
+            # where CLV is earned (lead-time analysis 2026-07-26: avg CLV +2.7%
+            # at 24h+ lead vs ~0 near close). Keep the strict GBP200 floor for
+            # near-start markets (junk filter) and use a low floor for far ones.
+            _now = datetime.utcnow()
+            def _hrs_out(m):
+                st = m.get("start_time")
+                if st is None:
+                    return 0.0  # unknown start -> treat as near (strict floor)
+                if isinstance(st, str):
+                    try:
+                        st = datetime.fromisoformat(st.replace("Z", "+00:00"))
+                    except ValueError:
+                        return 0.0
+                if st.tzinfo is not None:
+                    st = st.replace(tzinfo=None)
+                return (st - _now).total_seconds() / 3600.0
+
+            near_ids = [m["market_id"] for m in markets if _hrs_out(m) < 24]
+            far_ids  = [m["market_id"] for m in markets if _hrs_out(m) >= 24]
+            odds_by_mkt = client.fetch_market_odds(near_ids)
+            if far_ids:
+                far_floor = float(os.getenv("BF_FAR_MIN_MATCHED_GBP", "20"))
+                odds_by_mkt.update(
+                    client.fetch_market_odds(far_ids, min_matched_gbp=far_floor))
+                log.info(f"Betfair {sport}: {len(near_ids)} near + "
+                         f"{len(far_ids)} far markets (early-line floor GBP{far_floor:.0f})")
 
             # Group by Betfair event_id so MATCH_ODDS + OVER_UNDER_25 share a match row
             events: dict = {}

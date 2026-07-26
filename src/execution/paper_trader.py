@@ -634,6 +634,10 @@ def get_pending_predictions() -> list[dict]:
               AND p.created_at > NOW() - INTERVAL '12 hours'
               AND m.status = 'upcoming'
               AND m.match_date > NOW() + INTERVAL '30 minutes'
+              -- early lines (>24h out) only for approved markets: thin far
+              -- markets on tracking sports inflate edges + hog the daily cap
+              AND (p.market_status = 'approved'
+                   OR m.match_date < NOW() + INTERVAL '24 hours')
             ORDER BY p.value_edge DESC
         """)
         rows = cur.fetchall()
@@ -673,6 +677,8 @@ def run_auto_place():
               WHERE m.match_id = p.match_id
                 AND m.status = 'upcoming'
                 AND m.match_date > NOW() + INTERVAL '30 minutes'
+                AND (p.market_status = 'approved'
+                     OR m.match_date < NOW() + INTERVAL '24 hours')
           )
         ORDER BY p.value_edge DESC
     """)

@@ -76,7 +76,7 @@ APPROVED_MARKETS   = {"tennis"}
 # p=0.0007, +9.68% ROI over 429 bets (8-fold walk-forward)
 PAPER_ONLY_MARKETS = {"cs2", "cricket", "cs2_maps", "golf", "soccer", "soccer_btts", "mma", "darts", "asian_handicap", "corners_ou"}
 # soccer re-enabled: Config E 1m backtest shows O/U +29.7% ROI p=0.011, H2H +21.9% combined p=0.004
-DISABLED_MARKETS   = {"soccer_btts", "soccer_ou", "cs2", "cs2_maps", "set_betting", "number_of_sets"}  # soccer_ou/btts coin-flip; cs2 no market; set_betting losing + illiquid CLV (unvalidatable)
+DISABLED_MARKETS   = {"soccer_btts", "soccer_ou", "cs2", "cs2_maps", "set_betting", "number_of_sets", "cricket"}  # cricket paused 2026-07-11: CLV -6.68pct + neg ROI on 17 bets (wrong side of close)  # soccer_ou/btts coin-flip; cs2 no market; set_betting losing + illiquid CLV (unvalidatable)
 # all markets paper-traded until live sample accumulates
 
 # Sharp books used exclusively for vig-removal / edge calculation
