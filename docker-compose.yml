@@ -42,6 +42,10 @@ services:
       dockerfile: Dockerfile.scheduler
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-betuser}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-betting}
+      # REVERTED 2026-08-15: early-line experiment failed — betting far markets
+      # at thin liquidity gave NEGATIVE CLV (-1.4%, worse the deeper the lead).
+      # £200 floor for far markets too = skip thin early lines, bet near-close.
+      - BF_FAR_MIN_MATCHED_GBP=200
       - ODDS_API_KEY=${ODDS_API_KEY}
       - FOOTBALL_DATA_API_KEY=${FOOTBALL_DATA_API_KEY}
       - PANDASCORE_API_KEY=${PANDASCORE_API_KEY:-}
